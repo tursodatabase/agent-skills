@@ -20,7 +20,7 @@ const conn = connect({
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
-const rows = await conn.execute("SELECT * FROM users WHERE active = ?", [1]);
+const rows = await conn.all("SELECT * FROM users WHERE active = ?", [1]);
 console.log(rows);
 ```
 
@@ -39,14 +39,17 @@ const conn = connect({
 
 ### class Connection
 
-#### `await conn.execute(sql, args?)` → result
+#### `await conn.all(sql, args?)` → array of rows
 
-Execute a SQL statement and return all results.
+Execute a SQL statement and return all rows. `conn.get()` returns the first row (or `undefined`), and `conn.run()` returns `{ changes, lastInsertRowid }`.
 
 ```javascript
-const result = await conn.execute("SELECT * FROM users WHERE id = ?", [123]);
-console.log(result.rows);
+const users = await conn.all("SELECT * FROM users WHERE active = ?", [1]);
+const user = await conn.get("SELECT * FROM users WHERE id = ?", [123]);
+const info = await conn.run("INSERT INTO users (name) VALUES (?)", ["Alice"]);
 ```
+
+There is no `conn.execute()` since 1.4.0. It's still available on the libSQL compatibility client below.
 
 #### `await conn.exec(sql)`
 
@@ -91,8 +94,8 @@ Returns an async function that executes `fn` in a transaction. Has `.deferred`, 
 
 ```javascript
 const transfer = conn.transaction(async (from, to, amount) => {
-  await conn.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", [amount, from]);
-  await conn.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", [amount, to]);
+  await conn.run("UPDATE accounts SET balance = balance - ? WHERE id = ?", [amount, from]);
+  await conn.run("UPDATE accounts SET balance = balance + ? WHERE id = ?", [amount, to]);
 });
 await transfer(1, 2, 100);
 ```
@@ -171,8 +174,8 @@ A Connection is **single-stream** — concurrent calls are automatically seriali
 const config = { url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN };
 
 const [users, orders] = await Promise.all([
-  connect(config).execute("SELECT * FROM users WHERE active = 1"),
-  connect(config).execute("SELECT * FROM orders WHERE status = 'pending'"),
+  connect(config).all("SELECT * FROM users WHERE active = 1"),
+  connect(config).all("SELECT * FROM orders WHERE status = 'pending'"),
 ]);
 ```
 
